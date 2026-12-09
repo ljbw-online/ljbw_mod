@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Ljbw_common;
 using static Ljbw_common.Class;
 using System.Net.WebSockets;
@@ -31,9 +32,9 @@ namespace Ljbw_bot
             modSendThread.Start();
             modRecvThread.Start();
 
-            ConnectToChat();
+            // ConnectToChat();
 
-            channelPointListenThread.Start();
+            // channelPointListenThread.Start();
         }
 
         static Socket? modelScriptSocket;
@@ -61,6 +62,7 @@ namespace Ljbw_bot
                     try
                     {
                         numBytesReceived = modelScriptSocket.Receive(modelOutputBytes);
+                        // Console.WriteLine($"Received {numBytesReceived} bytes from model script");
                         position_requested = modelOutputBytes[0] == (byte)botToModMessage.current_position;
 
                         if (modelOutputBytes[0] == (byte)botToModMessage.reinforcement_learning_resumed)
@@ -232,6 +234,10 @@ namespace Ljbw_bot
                 try
                 {
                     int numBytesReceived = modSocket.Receive(modRecvBuffer);
+
+                    Debug.WriteLine("HELLO??");
+                    
+                    Debug.WriteLine($"Received {numBytesReceived} bytes from MOD starting with {modRecvBuffer[0]}");
 
                     if (numBytesReceived == 0)
                     {

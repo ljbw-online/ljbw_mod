@@ -42,7 +42,7 @@ namespace fivem_mod.Client
 
         Vector3 starting_position;
 
-        bool log_bot_msgs = false;
+        bool log_bot_msgs = true;
 
         public ClientMain()
         {
@@ -570,6 +570,13 @@ namespace fivem_mod.Client
         static int chatControl = 0;
 
         static bool submerged = false;
+        static bool offroad = false;
+        
+        static int wheelsLastOnGround = 0;
+        
+        private static readonly int[] WheelMaterials = {
+            4, 4, 4, 4
+        };
 
         private void OnBotMessage(byte commandNumber, byte arg1, byte arg2, byte arg3)
         {
@@ -754,6 +761,37 @@ namespace fivem_mod.Client
                     break;
             }
         }
+        
+        void SendState()
+        {
+            var sendArray = new byte[mod_to_script_array_length];
+            sendArray[0] = (byte)modToBotMessage.state;
+
+            int vehicle = GetVehiclePedIsUsing(PlayerPedId());
+
+            float vehHeading = GetEntityHeading(vehicle);
+            Vector3 vehPos = GetEntityCoords(vehicle, true);
+
+            BitConverter.GetBytes(vehHeading).CopyTo(sendArray, 1);
+            BitConverter.GetBytes(vehPos.X).CopyTo(sendArray, 5);
+            BitConverter.GetBytes(vehPos.Y).CopyTo(sendArray, 9);
+            BitConverter.GetBytes(vehPos.Z).CopyTo(sendArray, 13);
+
+            if (submerged)
+            {
+                sendArray[17] = 1;
+                submerged = false; // Only reset submerged once we've notified the Python script
+            }
+
+            if (offroad)
+            {
+                sendArray[18] = 1;
+            }
+            
+            // Debug.WriteLine("_wheelMaterials: " + string.Join(" ", _wheelMaterials)); 
+            
+            TriggerServerEvent("ljbw:byteArray", sendArray);
+        }
 
         void OnByteArray(byte[] byteArray)
         {
@@ -766,7 +804,7 @@ namespace fivem_mod.Client
 
             // Beware of this situation with switch cases. Each case is unfortunately not its own scope.
             // A new scope can be created with { ... }.
-            //int y = 0;
+            //int i = 0;
             //switch(x)
             //{
             //    case 0:
@@ -903,48 +941,9 @@ namespace fivem_mod.Client
                             turn = -a;
                         }
 
-                        // Now send state back to model script
-                        sendArray = new byte[mod_to_script_array_length];
-                        sendArray[0] = (byte)modToBotMessage.state;
-
-                        int vehicle = GetVehiclePedIsUsing(PlayerPedId());
-
-                        //Vector3 rel_vel = GetEntitySpeedVector(vehicle, true); // relative vel seems to be relative to pos & heading on previous game tick or something
-                        //float forward_speed = rel_vel.Y;
-
-                        //byte[] materials = new byte[4];
-                        //for (int i = 0; i < 4; i++)
-                        //{
-                        //    int surface_mat = GetVehicleWheelSurfaceMaterial(vehicle, i);
-                        //    try
-                        //    {
-                        //        materials[i] = (byte)surface_mat;
-                        //    }
-                        //    catch
-                        //    {
-                        //        ChatMessage("[action]", "material no. " + surface_mat.ToString());
-                        //    }
-                        //}
-
-                        //BitConverter.GetBytes(forward_speed).CopyTo(sendArray, 1);
-                        //materials.CopyTo(sendArray, 5);
-
-                        float veh_heading = GetEntityHeading(vehicle);
-                        Vector3 veh_pos = GetEntityCoords(vehicle, true);
-
-                        BitConverter.GetBytes(veh_heading).CopyTo(sendArray, 1);
-                        BitConverter.GetBytes(veh_pos.X).CopyTo(sendArray, 5);
-                        BitConverter.GetBytes(veh_pos.Y).CopyTo(sendArray, 9);
-                        BitConverter.GetBytes(veh_pos.Z).CopyTo(sendArray, 13);
-
-                        if (submerged)
-                        {
-                            sendArray[17] = 1;
-                            submerged = false; // Only reset submerged once we've notified the python script
-                        }
-
-                        TriggerServerEvent("ljbw:byteArray", sendArray);
-                        break;
+                        // Now sending the state in OnTick
+                        // SendState();
+                       break;
                     }
                 case botToModMessage.state:
                     {
@@ -1009,7 +1008,7 @@ namespace fivem_mod.Client
         [Tick]
         public Task OnTick()
         {
-            string sender = "[Tick]";
+            // string sender = "[Tick]";
             int tickCount = Environment.TickCount;
             int playerId = PlayerId();
             //int playerPed = GetPlayerPed(0);
@@ -1093,31 +1092,30 @@ namespace fivem_mod.Client
                     }
                 }
 
-                //int angryPed = GetPedUsingVehicleDoor(vehicle, (int)VehicleDoorIndex.FrontLeftDoor);
-                //if (angryPed != 0)
-                //{
-                    //SendChatMessage("[OnTick]", $"angryPed {angryPed}");
-                    //SetEntityHasGravity(angryPed, false);
-                    //SetEntityDynamic(angryPed, true);
-                    //SetPedToRagdoll(angryPed, 1000, 1000, 2, true, true, true);
-                    //SetPedRagdollForceFall(angryPed);
-                    //SetPedCanRagdoll(angryPed, false);
-                    // ActivePhysics from PHYSICS namespace maybe?
-                //}
+                // int material = GetVehicleWheelSurfaceMaterial(vehicle, 0);
+                // BeginTextCommandDisplayText("w0");
+                // AddTextComponentInteger(material);
+                // EndTextCommandDisplayText(0.5f, 0.5f);
 
-                //int material = GetVehicleWheelSurfaceMaterial(vehicle, 0);
-                //BeginTextCommandDisplayText("w0");
-                //AddTextComponentInteger(material);
-                //EndTextCommandDisplayText(0.5f, 0.5f);
+                for (var i = 0; i < 4; i++)
+                {
+                    WheelMaterials[i] = GetVehicleWheelSurfaceMaterial(vehicle, i);
+                }
 
-                //int material;
-                //for (int i = 0; i < 4; i++)
-                //{
-                //    material = GetVehicleWheelSurfaceMaterial(vehicle, i);
-                //    BeginTextCommandDisplayText("w" + i.ToString());
-                //    AddTextComponentInteger(material);
-                //    EndTextCommandDisplayText(0.3f + 0.1f * (float)i, 0.5f);
-                //}
+                bool allWheelsOffRoad = WheelMaterials[0] != 4 && WheelMaterials[1] != 4 && WheelMaterials[2] != 4
+                                          && WheelMaterials[3] != 4;
+
+                bool allWheelsInAir = WheelMaterials[0] == 0 && WheelMaterials[1] == 0 && WheelMaterials[2] == 0
+                                      && WheelMaterials[3] == 0;
+
+                bool airTimeoutReached = tickCount - wheelsLastOnGround > 5000;
+
+                offroad = (allWheelsOffRoad && !allWheelsInAir) || (allWheelsInAir && airTimeoutReached);
+
+                if (allWheelsOffRoad) 
+                {
+                    wheelsLastOnGround = tickCount;
+                }
             }
 
             if (!prevPlayerIsInVehicle && playerIsInVehicle)
@@ -1146,6 +1144,9 @@ namespace fivem_mod.Client
 
                 SetVehicleAsNoLongerNeeded(ref prevVehicle);
             }
+            
+            // Send state to RL script on every tick so it doesn't have to wait for replies
+            SendState();
 
             if (modelOutput)
             {

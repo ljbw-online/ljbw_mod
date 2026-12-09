@@ -63,6 +63,7 @@ namespace fivem_mod.Server
                     try
                     {
                         numBytesReceived = chatBotSocket.Receive(bytesReceived);
+                        // Debug.WriteLine($"Received {numBytesReceived} from chatbot");
                     }
                     catch (Exception e)
                     {
@@ -73,19 +74,21 @@ namespace fivem_mod.Server
                     if (numBytesReceived == 0)
                     {
                         Debug.WriteLine("Connection closed by client");
-                        listenSocket.Close();
+                        break;
+                        // listenSocket.Close();
 
-                        listenSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-                        listenSocket.Bind(ipe);
-                        listenSocket.Listen(1024);
+                        // listenSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                        // listenSocket.Bind(ipe);
+                        // listenSocket.Listen(1024);
 
-                        Debug.WriteLine($"Waiting for a new connection on {ipe}");
-                        chatBotSocket = listenSocket.Accept();
+                        // Debug.WriteLine($"Waiting for a new connection on {ipe}");
+                        // chatBotSocket = listenSocket.Accept();
                     }
                     else //if (numBytesReceived == 16)
                     {
                         if (true) // (bytesReceived[1] == 0 && bytesReceived[2] == 0 && bytesReceived[3] == 0)
                         {
+                            // Debug.WriteLine($"ljbwPlayer: {ljbwPlayer}");
                             if (ljbwPlayer == null)
                             {
                                 TriggerClientEvent("ljbw:player");
@@ -94,7 +97,8 @@ namespace fivem_mod.Server
 
                             if (ljbwPlayer != null)
                             {
-                                ljbwPlayer.TriggerEvent("ljbw:chatCommand", bytesReceived[0], bytesReceived[13], bytesReceived[14], bytesReceived[15]);
+                                // ljbwPlayer.TriggerEvent("ljbw:chatCommand", bytesReceived[0], bytesReceived[13], bytesReceived[14], bytesReceived[15]);
+                                // Debug.WriteLine($"Triggering byteArray event {bytesReceived[0]}");
                                 ljbwPlayer.TriggerEvent("ljbw:byteArray", bytesReceived);
                             }
                             else
@@ -153,15 +157,23 @@ namespace fivem_mod.Server
 
         void OnPlayer([FromSource] Player source)
         {
-            if (source.Name == "ljbw") { ljbwPlayer = source; }
+            // Debug.WriteLine($"OnPlayer: name {source.Name}, source {source}");
+            // if (source.Name == "ljbw") { ljbwPlayer = source; }
+            // source.Name is not "ljbw" now for some reason
+            ljbwPlayer = source;
         }
 
         void OnByteArray(byte[] byteArray)
         {
+            if (chatBotSocket == null || !chatBotSocket.Connected)
+            {
+                return;
+            }
+            
             try
             {
                 int bytesSent = chatBotSocket.Send(byteArray);
-                //Debug.WriteLine($"{bytesSent} bytes, starting with {byteArray[0]}, sent to bot");
+                // Debug.WriteLine($"{bytesSent} bytes, starting with {byteArray[0]}, sent to bot");
             }
             catch (Exception e)
             {
