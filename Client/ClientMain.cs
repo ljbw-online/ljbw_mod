@@ -17,7 +17,7 @@ namespace fivem_mod.Client
         int playerPedId;
 
         bool autoReset, pedsRiot;
-
+        
         // true at spawn. If they are true at declaration they each have to be declared individually.
         bool playerInvincible = true;
         bool playerCannnotBeWanted = true;
@@ -862,12 +862,12 @@ namespace fivem_mod.Client
                     }
                     break;
                 case botToModMessage.veh:
+                    Debug.WriteLine("RECEIVED vehicle");
                     int vehicleNumber = BitConverter.ToInt32(byteArray, 13);
-                    ChatMessage("[OnByteArray]", "spawning " + vehicleNames[vehicleNumber]);
-                    ChatMessage("[OnByteArray]", $"{byteArray[12]} {byteArray[13]} {byteArray[14]} {byteArray[15]} {byteArray[16]}");
                     TriggerEvent("ljbw:setVehicleRequest", vehicleNames[vehicleNumber]);
                     break;
                 case botToModMessage.teleport:
+                    Debug.WriteLine("RECEIVED teleport");
                     if (byteArray[4] == 0 && byteArray[5] == 0 && byteArray[6] == 0 && byteArray[7] == 0)
                     {
                         if (byteArray[13] == 0)
@@ -907,7 +907,7 @@ namespace fivem_mod.Client
                     SetGameplayCamRelativeHeading(0);
                     break;
                 case botToModMessage.reinforcement_learning_resumed:
-                    ChatMessage(sender, "reinforcement learning resumed");
+                    Debug.WriteLine("RECEIVED rl_resumed");
                     modelOutput = true;
                     autoReset = false;
                     waterTeleport = true;

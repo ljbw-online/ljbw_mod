@@ -13,7 +13,7 @@ namespace fivem_mod.Server
 {
     public class ServerMain : BaseScript
     {
-        //bool ljbwCity = true;
+        private bool _playerSpawned = false;
 
         public ServerMain()
         {
@@ -26,9 +26,13 @@ namespace fivem_mod.Server
             EventHandlers["ljbw:player"] += new Action<Player>(OnPlayer);
 
             EventHandlers["playerSpawned"] += new Action<Player, object>(OnPlayerSpawned);
+            EventHandlers["playerDropped"] += new Action<Player, string, string, uint>(OnPlayerDropped);
 
             Thread thread = new Thread(new ThreadStart(SocketListen));
             thread.Start();
+
+            // Check if the player has already spawned e.g. if we've restarted the server
+            TriggerClientEvent("ljbw:player");
         }
 
         [Command("hello_server")]
@@ -130,6 +134,7 @@ namespace fivem_mod.Server
             {
                 colour = new[] { 255, 0, 0 }; // arrays can't be default parameter values in C#
             }
+
             TriggerClientEvent("chat:addMessage", new
             {
                 color = colour,
@@ -143,6 +148,7 @@ namespace fivem_mod.Server
             {
                 colour = new[] { 255, 0, 0 };
             }
+
             player.TriggerEvent("chat:addMessage", new
             {
                 color = colour,
@@ -161,15 +167,18 @@ namespace fivem_mod.Server
             // if (source.Name == "ljbw") { ljbwPlayer = source; }
             // source.Name is not "ljbw" now for some reason
             ljbwPlayer = source;
+
+            _playerSpawned = true;
         }
 
         void OnByteArray(byte[] byteArray)
         {
-            if (chatBotSocket == null || !chatBotSocket.Connected)
+            // Don't send any bytes if the player isn't in the spawned state (because the game has crashed)
+            if (chatBotSocket == null || !chatBotSocket.Connected || !_playerSpawned)
             {
                 return;
             }
-            
+
             try
             {
                 int bytesSent = chatBotSocket.Send(byteArray);
@@ -188,27 +197,50 @@ namespace fivem_mod.Server
         {
             if (source.Name == "ljbw")
             {
-                if (ljbwPlayer == null) { ljbwPlayer = source; }
+                if (ljbwPlayer == null)
+                {
+                    ljbwPlayer = source;
+                }
 
                 sendModelOutput = !sendModelOutput;
                 SendChatMessageToSingleClient(source, "[ModelRequest]", $"sendModelOutput == {sendModelOutput}");
             }
             else
             {
-                SendChatMessageToSingleClient(source, "[ModelRequest]", $"Only ljbw is allowed to request the model output. You are {source.Name}.");
+                SendChatMessageToSingleClient(source, "[ModelRequest]",
+                    $"Only ljbw is allowed to request the model output. You are {source.Name}.");
             }
         }
 
         void OnPlayerSpawned([FromSource] Player source, object spawnInfo)
         {
             string sender = "[PlayerSpawnServer]";
-            SendChatMessageToAllClients(sender, $"{source.Name} has spawned");
+            // SendChatMessageToAllClients(sender, $"{source.Name} has spawned");
+            
+            Debug.WriteLine($"player {source.Name} has spawned");
+
+           var byteArray = new Byte[mod_to_script_array_length];
+            byteArray[0] = (byte)modToBotMessage.PlayerSpawned;
+
+            if (chatBotSocket != null && chatBotSocket.Connected)
+            {
+                while (true)
+                {
+                    Debug.WriteLine("SENDING PlayerSpawned");
+                    chatBotSocket.Send(byteArray);
+                    break;
+                }
+            }
+            
+            Debug.WriteLine("Waiting before setting _playerSpawned");
+            Thread.Sleep(5000);
+            _playerSpawned = true;
 
             if (source.Name == "ljbw")
             {
                 ljbwPlayer = source;
             }
-            
+
             if (timeHasBeenOverridden)
             {
                 if (currentTimePausedState)
@@ -220,8 +252,12 @@ namespace fivem_mod.Server
                     // GET THE CORRECT TIME FROM AN ALREADY-CONNECTED CLIENT
                     source.TriggerEvent("chat:addMessage", new
                     {
-                        color = new[] {255, 0, 0 },
-                        args = new[] { sender, "Time has been paused and then unpaused by already-connected clients, so you do not have the same time of day as them" }
+                        color = new[] { 255, 0, 0 },
+                        args = new[]
+                        {
+                            sender,
+                            "Time has been paused and then unpaused by already-connected clients, so you do not have the same time of day as them"
+                        }
                     });
                 }
             }
@@ -236,6 +272,7 @@ namespace fivem_mod.Server
         int currentTimeHours;
         bool currentTimePausedState;
         bool timeHasBeenOverridden;
+
         void OnTimeChangeRequest(int hours, bool paused)
         {
             SendChatMessageToAllClients("[OnTimeChangeRequest]", "Triggering ljbw:timeChangeRequest on all clients");
@@ -250,10 +287,27 @@ namespace fivem_mod.Server
 
         void OnWeatherChangeRequest(string weatherName)
         {
-            SendChatMessageToAllClients("[WeatherChangeRequest]", $"Triggering ljbw:weatherChangeRequest with {weatherName}");
+            SendChatMessageToAllClients("[WeatherChangeRequest]",
+                $"Triggering ljbw:weatherChangeRequest with {weatherName}");
             TriggerClientEvent("ljbw:weatherChangeRequest", weatherName);
             currentWeather = weatherName;
             weatherHasBeenOverridden = true;
+        }
+
+        void OnPlayerDropped([FromSource] Player player, string reason, string resourceName, uint clientDropReason)
+        {
+            Debug.WriteLine($"Player {player.Name} dropped because {reason}");
+
+            _playerSpawned = false;
+
+            var byteArray = new Byte[mod_to_script_array_length];
+
+            byteArray[0] = (byte)modToBotMessage.PlayerDropped;
+
+            if (chatBotSocket != null && chatBotSocket.Connected)
+            {
+                chatBotSocket.Send(byteArray); 
+            }
         }
     }
 }

@@ -33,7 +33,9 @@
         starting_position = botToModMessage.starting_position,
         current_position = botToModMessage.current_position,
         current_heading = botToModMessage.get_heading,
-        state = botToModMessage.state
+        state = botToModMessage.state,
+        PlayerDropped,
+        PlayerSpawned
     }
 
     class Class
